@@ -25,13 +25,14 @@ class DeviceTestCase(unittest.TestCase):
         cls.module_loaded = False
 
         cls.kmod = kmod.Module("../src/dattobd.ko")
+        cls._cleanup_stale_state()
 
         try:
             cls.kmod.load(debug=1)
             cls.module_loaded = True
 
-            util.dd("/dev/zero", cls.backing_store, 256, bs="1M")
             cls.backing_store_created = True
+            util.dd("/dev/zero", cls.backing_store, 256, bs="1M")
             util.loop_create(cls.device, cls.backing_store)
             cls.loop_created = True
             util.mkfs(cls.device)
@@ -67,3 +68,17 @@ class DeviceTestCase(unittest.TestCase):
             with suppress(Exception):
                 cls.kmod.unload()
             cls.module_loaded = False
+
+    @classmethod
+    def _cleanup_stale_state(cls):
+        with suppress(Exception):
+            util.unmount(cls.mount)
+
+        with suppress(Exception):
+            util.loop_destroy(cls.device)
+
+        with suppress(Exception):
+            os.unlink(cls.backing_store)
+
+        with suppress(Exception):
+            cls.kmod.unload()

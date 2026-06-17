@@ -27,7 +27,7 @@ def dd(ifile, ofile, count, **kwargs):
     for k, v in kwargs.items():
         cmd.append("{}={}".format(k, v))
 
-    subprocess.check_call(cmd, timeout=20)
+    subprocess.check_call(cmd, timeout=120)
 
 
 def md5sum(path):
