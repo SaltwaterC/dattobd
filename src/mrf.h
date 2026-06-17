@@ -50,6 +50,8 @@ MRF_RETURN_TYPE dattobd_null_mrf(struct request_queue *q, struct bio *bio);
 #endif
 
 #ifdef USE_BDOPS_SUBMIT_BIO
+extern MRF_RETURN_TYPE (*dattobd_blk_mq_submit_bio)(struct bio *bio);
+int dattobd_resolve_blk_mq_submit_bio(void);
 MRF_RETURN_TYPE dattobd_snap_null_mrf(struct bio *bio);
 MRF_RETURN_TYPE dattobd_null_mrf(struct bio *bio);
 make_request_fn* dattobd_get_gd_mrf(struct gendisk *gd);

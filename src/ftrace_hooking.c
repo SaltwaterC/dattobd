@@ -10,6 +10,17 @@ static inline bool dattobd_within_module(unsigned long addr, const struct module
         #endif
 }
 
+static inline void dattobd_set_ftrace_instruction_pointer(
+                struct ftrace_regs *fregs, unsigned long address)
+{
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,11,0)
+        struct pt_regs *regs = ftrace_get_regs(fregs);
+        instruction_pointer_set(regs, address);
+#else
+        ftrace_regs_set_instruction_pointer(fregs, address);
+#endif
+}
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,9,0)
         #define USE_PATH_MOUNT
         #define USE_PATH_UMOUNT
@@ -378,14 +389,14 @@ static int resolve_hook_address(struct ftrace_hook *hook)
 static void notrace ftrace_callback_handler(unsigned long ip, unsigned long parent_ip,
 		struct ftrace_ops *ops, struct ftrace_regs *fregs)
 {
-	struct pt_regs *regs = ftrace_get_regs(fregs);
 	struct ftrace_hook *hook = container_of(ops, struct ftrace_hook, ops);
 
 #if USE_FENTRY_OFFSET
-	regs->ip = (unsigned long)hook->function;
+	dattobd_set_ftrace_instruction_pointer(fregs, (unsigned long)hook->function);
 #else
 	if (!dattobd_within_module(parent_ip, THIS_MODULE))
-		regs->ip = (unsigned long)hook->function;
+		dattobd_set_ftrace_instruction_pointer(fregs,
+                        (unsigned long)hook->function);
 #endif //USE_FENTRY_OFFSET
 }
 
@@ -409,7 +420,7 @@ static int register_hook(struct ftrace_hook *hook)
 	}
 	
 	hook->ops.func = ftrace_callback_handler;
-	hook->ops.flags = FTRACE_OPS_FL_SAVE_REGS | FTRACE_OPS_FL_RECURSION | FTRACE_OPS_FL_IPMODIFY;
+	hook->ops.flags = FTRACE_OPS_FL_SAVE_ARGS | FTRACE_OPS_FL_RECURSION | FTRACE_OPS_FL_IPMODIFY;
 
 	ret = ftrace_set_filter_ip(&hook->ops, hook->address, 0, 0);
 	if (ret) {

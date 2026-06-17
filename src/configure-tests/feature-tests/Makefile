@@ -8,20 +8,27 @@ obj-m := $(OBJ)
 KERNELVERSION ?= $(shell uname -r)
 KDIR := /lib/modules/$(KERNELVERSION)/build
 PWD := $(shell pwd)
+SRC_INCLUDE_DIR := $(abspath $(PWD)/../..)
 EXTRA_CFLAGS := -g -Werror -I$(src)/../..
-BUILDDIR ?= $(PWD)/build/$(OBJ)
-BUILDDIR_MAKEFILE ?= $(PWD)/build/$(OBJ)/Makefile
-BUILDDIR_SOURCE ?= $(PWD)/build/$(OBJ)/$(SRC)
+BUILDDIR ?= $(PWD)/build/$(TEST)
+BUILDDIR_MAKEFILE ?= $(BUILDDIR)/Makefile
+BUILDDIR_KBUILD ?= $(BUILDDIR)/Kbuild
+BUILDDIR_SOURCE ?= $(BUILDDIR)/$(SRC)
+BUILDDIR_INCLUDES ?= $(BUILDDIR)/includes.h
 
-default: $(BUILDDIR_MAKEFILE)
+default: $(BUILDDIR_KBUILD)
 	$(MAKE) -C $(KDIR) M=$(BUILDDIR) src=$(PWD) modules
 
 $(BUILDDIR):
 	mkdir -p "$@"
 
 $(BUILDDIR_MAKEFILE): $(BUILDDIR)
-	touch "$@"
+	printf '%s\n' 'obj-m := $(OBJ)' 'ccflags-y += -g -Werror -I$(SRC_INCLUDE_DIR)' > "$@"
+
+$(BUILDDIR_KBUILD): $(BUILDDIR_MAKEFILE)
+	cp "$(BUILDDIR_MAKEFILE)" "$@"
 	ln -sf $(PWD)/$(SRC) $(BUILDDIR_SOURCE)
+	ln -sf $(SRC_INCLUDE_DIR)/includes.h $(BUILDDIR_INCLUDES)
 
 clean: $(BUILDDIR)
 	$(MAKE) -C $(KDIR) M=$(BUILDDIR) src=$(PWD) clean

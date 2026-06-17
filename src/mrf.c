@@ -6,8 +6,13 @@
 
 #include "mrf.h"
 #include "includes.h"
+#include "logging.h"
 #include "snap_device.h"
 #include "hints.h"
+
+#if defined USE_BDOPS_SUBMIT_BIO && defined CONFIG_KPROBES
+#include <linux/kprobes.h>
+#endif
 
 #ifdef HAVE_BLK_ALLOC_QUEUE
 //#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,7,0)
@@ -51,13 +56,40 @@ MRF_RETURN_TYPE dattobd_null_mrf(struct request_queue *q, struct bio *bio)
 MRF_RETURN_TYPE (*dattobd_blk_mq_submit_bio)(struct bio*)= (BLK_MQ_SUBMIT_BIO_ADDR != 0) ? 
     (MRF_RETURN_TYPE (*)(struct bio*)) (BLK_MQ_SUBMIT_BIO_ADDR + (long long)(((void*)kfree)-(void*)KFREE_ADDR)): NULL;
 
+int dattobd_resolve_blk_mq_submit_bio(void)
+{
+#ifdef CONFIG_KPROBES
+    struct kprobe kp = {
+        .symbol_name = "blk_mq_submit_bio"
+    };
+    int ret;
+
+    if (dattobd_blk_mq_submit_bio)
+        return 0;
+
+    ret = register_kprobe(&kp);
+    if (ret < 0) {
+        LOG_ERROR(ret, "failed resolving blk_mq_submit_bio");
+        return ret;
+    }
+
+    dattobd_blk_mq_submit_bio = (MRF_RETURN_TYPE (*)(struct bio *))kp.addr;
+    unregister_kprobe(&kp);
+
+    return dattobd_blk_mq_submit_bio ? 0 : -ENOENT;
+#else
+    return -EOPNOTSUPP;
+#endif
+}
+
 MRF_RETURN_TYPE dattobd_snap_null_mrf(struct bio *bio){
 #ifdef HAVE_NONVOID_SUBMIT_BIO_1
     MRF_RETURN_TYPE exists_to_align_api_only = 0;
     percpu_ref_get(&(dattobd_bio_bi_disk(bio))->queue->q_usage_counter);
 #endif
 
-    dattobd_blk_mq_submit_bio(bio);
+    if (dattobd_blk_mq_submit_bio)
+        dattobd_blk_mq_submit_bio(bio);
 
 #ifdef HAVE_NONVOID_SUBMIT_BIO_1
     return exists_to_align_api_only;
@@ -97,6 +129,9 @@ MRF_RETURN_TYPE dattobd_null_mrf(struct bio *bio)
 }
 
 int dattobd_call_mrf_real(struct snap_device *dev, struct bio *bio){
+        if (!dev || !dev->sd_orig_request_fn)
+                return -EINVAL;
+
 	return dattobd_call_mrf(dev->sd_orig_request_fn, dattobd_bio_get_queue(bio), bio);
 }
 

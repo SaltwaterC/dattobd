@@ -1434,11 +1434,14 @@ static MRF_RETURN_TYPE tracing_fn(struct request_queue *q, struct bio *bio)
                 }
         }
         if(orig_fn){
-                orig_fn(bio);
+                if (dev)
+                        dattobd_call_mrf_real(dev, bio);
+                else
+                        orig_fn(bio);
         }
         else if(dattobd_bio_bi_disk(bio)->fops->submit_bio){
                 if(dattobd_bio_bi_disk(bio)->fops->submit_bio == tracing_fn){
-                        dattobd_snap_null_mrf(bio); 
+                        LOG_WARN("caught bio for tracing function without original mrf to pass!");
                 }else{
                         dattobd_bio_bi_disk(bio)->fops->submit_bio(bio);
                 }
@@ -1517,6 +1520,10 @@ static int find_orig_bdops(struct block_device *bdev, struct block_device_operat
 
         if(orig_mrf != tracing_fn){
                 if(!orig_mrf){
+                        if (dattobd_resolve_blk_mq_submit_bio()) {
+                                LOG_ERROR(-ENOTSUPP, "original submit_bio is empty and blk_mq_submit_bio was not found");
+                                return -ENOTSUPP;
+                        }
                         LOG_DEBUG("original mrf is empty, setting it to dattobd_snap_null_mrf");
                         //in the future change this to mq interface
                         orig_mrf=dattobd_snap_null_mrf;

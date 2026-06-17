@@ -7,7 +7,7 @@
 #include "includes.h"
 #include "paging_helper.h"
 
-//#if LINUX_VERSION_CODE < KERNEL_VERSION(2,6,22)
+#ifdef CONFIG_X86
 #ifndef X86_CR0_WP
 #define X86_CR0_WP (1UL << 16)
 #endif
@@ -29,6 +29,7 @@ static inline void wp_cr0(unsigned long cr0) {
         write_cr0(cr0);
 #endif
 }
+#endif
 
 /**
  * disable_page_protection() - Clears the WP flag in the CR0 register.  This
@@ -38,8 +39,12 @@ static inline void wp_cr0(unsigned long cr0) {
  *       modifications.
  */
 void disable_page_protection(unsigned long* cr0) {
+#ifdef CONFIG_X86
         *cr0 = read_cr0();
         wp_cr0(*cr0 & ~X86_CR0_WP);
+#else
+        *cr0 = 0;
+#endif
 }
 
 /**
@@ -51,5 +56,9 @@ void disable_page_protection(unsigned long* cr0) {
  */
 void reenable_page_protection(unsigned long *cr0)
 {
+#ifdef CONFIG_X86
         write_cr0(*cr0);
+#else
+        (void)cr0;
+#endif
 }
