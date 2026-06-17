@@ -96,6 +96,11 @@ MRF_RETURN_TYPE snap_mrf(struct request_queue *q, struct bio *bio){
 MRF_RETURN_TYPE snap_mrf(struct bio *bio){
     struct snap_device *dev = dattobd_bio_bi_disk(bio)->queue->queuedata;
 #endif
+    if (!dev) {
+        dattobd_bio_endio(bio, -ENODEV);
+        MRF_RETURN(0);
+    }
+
     //if a write request somehow gets sent in, discard it
     if(bio_data_dir(bio)){
         dattobd_bio_endio(bio, -EOPNOTSUPP);

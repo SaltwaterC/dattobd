@@ -109,14 +109,10 @@ int snap_handle_read_bio(const struct snap_device *dev, struct bio *bio)
         char *data;
         sector_t bio_orig_sect, cur_block, cur_sect;
         unsigned int bio_orig_idx, bio_orig_size;
-        uint64_t block_mapping, bytes_to_copy, block_off, bvec_off;
-        struct bio_vec *bvec;
-
-#ifdef HAVE_BVEC_ITER_ALL
-	struct bvec_iter_all iter;
-#else
-	int i = 0;
-#endif
+        uint64_t block_mapping, bytes_to_copy, block_off, bvec_off, bvec_end;
+        struct page *page;
+        bio_iter_t iter;
+        bio_iter_bvec_t bvec;
 
         // save the original state of the bio
         orig_private = bio->bi_private;
@@ -157,26 +153,24 @@ int snap_handle_read_bio(const struct snap_device *dev, struct bio *bio)
                 bio_sector(bio) = bio_orig_sect;
                 cur_sect = bio_sector(bio);
 
-                // iteration which guarantes that we will have ownership of bvecs internals
-#ifdef HAVE_BVEC_ITER_ALL
-                bio_for_each_segment_all (bvec, bio, iter) {
-#else
-               bio_for_each_segment_all(bvec, bio, i) {
-#endif 
+                bio_for_each_segment (bvec, bio, iter) {
+                        page = bio_iter_page(bio, iter);
+
                         // map the page into kernel space
-                        data = kmap(bvec->bv_page);
+                        data = kmap(page);
 
                         cur_block = (cur_sect * SECTOR_SIZE) / COW_BLOCK_SIZE;
                         block_off = (cur_sect * SECTOR_SIZE) % COW_BLOCK_SIZE;
-                        bvec_off = bvec->bv_offset;
+                        bvec_off = bio_iter_offset(bio, iter);
+                        bvec_end = bvec_off + bio_iter_len(bio, iter);
 
-                        while (bvec_off < bvec->bv_offset + bvec->bv_len) {
-                                bytes_to_copy = min(bvec->bv_offset + bvec->bv_len - bvec_off, COW_BLOCK_SIZE - block_off);
+                        while (bvec_off < bvec_end) {
+                                bytes_to_copy = min(bvec_end - bvec_off, COW_BLOCK_SIZE - block_off);
                                 // check if the mapping exists
                                 ret = cow_read_mapping(dev->sd_cow, cur_block,
                                                        &block_mapping);
                                 if (ret) {
-                                        kunmap(bvec->bv_page);
+                                        kunmap(page);
                                         goto out;
                                 }
 
@@ -189,7 +183,7 @@ int snap_handle_read_bio(const struct snap_device *dev, struct bio *bio)
                                                             block_off,
                                                             bytes_to_copy);
                                         if (ret) {
-                                                kunmap(bvec->bv_page);
+                                                kunmap(page);
                                                 goto out;
                                         }
                                 }
@@ -203,7 +197,7 @@ int snap_handle_read_bio(const struct snap_device *dev, struct bio *bio)
                         }
 
                         // unmap the page from kernel space
-                        kunmap(bvec->bv_page);
+                        kunmap(page);
                 }
         }
 
