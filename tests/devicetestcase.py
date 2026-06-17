@@ -5,6 +5,7 @@
 #
 
 import os
+from contextlib import suppress
 import unittest
 
 import kmod
@@ -18,19 +19,51 @@ class DeviceTestCase(unittest.TestCase):
         cls.backing_store = "/tmp/disk.img"
         cls.device = "/dev/loop0"
         cls.mount = "/tmp/dattobd"
+        cls.mounted = False
+        cls.loop_created = False
+        cls.backing_store_created = False
+        cls.module_loaded = False
 
         cls.kmod = kmod.Module("../src/dattobd.ko")
-        cls.kmod.load(debug=1)
 
-        util.dd("/dev/zero", cls.backing_store, 256, bs="1M")
-        util.loop_create(cls.device, cls.backing_store)
-        util.mkfs(cls.device)
-        os.makedirs(cls.mount, exist_ok=True)
-        util.mount(cls.device, cls.mount)
+        try:
+            cls.kmod.load(debug=1)
+            cls.module_loaded = True
+
+            util.dd("/dev/zero", cls.backing_store, 256, bs="1M")
+            cls.backing_store_created = True
+            util.loop_create(cls.device, cls.backing_store)
+            cls.loop_created = True
+            util.mkfs(cls.device)
+            os.makedirs(cls.mount, exist_ok=True)
+            util.mount(cls.device, cls.mount)
+            cls.mounted = True
+        except Exception:
+            cls._cleanup()
+            raise
 
     @classmethod
     def tearDownClass(cls):
-        util.unmount(cls.mount)
-        util.loop_destroy(cls.device)
-        os.unlink(cls.backing_store)
-        cls.kmod.unload()
+        cls._cleanup()
+
+    @classmethod
+    def _cleanup(cls):
+        if cls.mounted:
+            with suppress(Exception):
+                util.unmount(cls.mount)
+            cls.mounted = False
+
+        if cls.loop_created:
+            with suppress(Exception):
+                util.loop_destroy(cls.device)
+            cls.loop_created = False
+
+        if cls.backing_store_created:
+            with suppress(Exception):
+                os.unlink(cls.backing_store)
+            cls.backing_store_created = False
+
+        if cls.module_loaded:
+            with suppress(Exception):
+                cls.kmod.unload()
+            cls.module_loaded = False
