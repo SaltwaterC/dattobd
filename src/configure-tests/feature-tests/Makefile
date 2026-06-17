@@ -17,7 +17,7 @@ BUILDDIR_SOURCE ?= $(BUILDDIR)/$(SRC)
 BUILDDIR_INCLUDES ?= $(BUILDDIR)/includes.h
 
 default: $(BUILDDIR_KBUILD)
-	$(MAKE) -C $(KDIR) M=$(BUILDDIR) src=$(PWD) modules
+	$(MAKE) -C $(KDIR) M=$(BUILDDIR) src=$(PWD) $(OBJ)
 
 $(BUILDDIR):
 	mkdir -p "$@"
@@ -30,5 +30,9 @@ $(BUILDDIR_KBUILD): $(BUILDDIR_MAKEFILE)
 	ln -sf $(PWD)/$(SRC) $(BUILDDIR_SOURCE)
 	ln -sf $(SRC_INCLUDE_DIR)/includes.h $(BUILDDIR_INCLUDES)
 
-clean: $(BUILDDIR)
-	$(MAKE) -C $(KDIR) M=$(BUILDDIR) src=$(PWD) clean
+clean:
+	if [ -n "$(TEST)" ]; then \
+		$(MAKE) -C $(KDIR) M=$(BUILDDIR) src=$(PWD) clean; \
+	else \
+		rm -rf "$(PWD)/build"; \
+	fi
