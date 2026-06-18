@@ -3,7 +3,13 @@
 LIBNAME = libdattobd.so
 SOVER = 1
 SHARED_CCFLAGS = -fPIC -lc -shared -Wl,-soname,$(LIBNAME).$(SOVER)
-LIBDIR = $(PREFIX)/lib64
+UNAME_M := $(shell uname -m)
+
+ifeq ($(UNAME_M),x86_64)
+LIBDIR ?= $(PREFIX)/lib64
+else
+LIBDIR ?= $(PREFIX)/lib
+endif
 
 SOURCES = libdattobd.c
 
@@ -20,6 +26,7 @@ static:
 	ar rcs libdattobd.a libdattobd.o
 
 install: shared
+	mkdir -p $(LIBDIR)
 	install $(LIBNAME).$(SOVER) $(LIBDIR)
 	install $(LIBNAME) $(LIBDIR)
 	ldconfig
