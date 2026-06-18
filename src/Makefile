@@ -9,6 +9,7 @@ KERNELVERSION ?= $(shell uname -r)
 KDIR := /lib/modules/$(KERNELVERSION)/build
 PWD := $(shell pwd)
 INSTALL_MOD_DIR ?= extra
+DEPMOD ?= depmod
 ccflags-y += -g -include $M/kernel-config.h
 FEATURE_TEST_BUILD_DIR := configure-tests/feature-tests/build
 
@@ -23,6 +24,9 @@ clean:
 
 install: default
 	$(MAKE) -C $(KDIR) M=$(PWD) modules_install
+	$(DEPMOD) -a $(KERNELVERSION)
 
 uninstall:
-	$(RM) /lib/modules/$(KERNELVERSION)/$(INSTALL_MOD_DIR)/dattobd.ko
+	$(RM) /lib/modules/$(KERNELVERSION)/extra/dattobd.ko*
+	$(RM) /lib/modules/$(KERNELVERSION)/updates/dattobd.ko*
+	$(DEPMOD) -a $(KERNELVERSION)
