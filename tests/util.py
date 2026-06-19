@@ -45,13 +45,26 @@ def settle(timeout=20):
 
 
 def loop_create(loop, path):
-    cmd = ["losetup", loop, path]
-    subprocess.check_call(cmd, timeout=10)
+    if loop:
+        cmd = ["losetup", loop, path]
+        subprocess.check_call(cmd, timeout=10)
+        return loop
+
+    cmd = ["losetup", "--find", "--show", path]
+    return subprocess.check_output(cmd, timeout=10).decode().strip()
 
 
 def loop_destroy(loop):
     cmd = ["losetup", "-d", loop]
     subprocess.check_call(cmd, timeout=10)
+
+
+def loop_destroy_by_file(path):
+    cmd = ["losetup", "-j", path]
+    output = subprocess.check_output(cmd, timeout=10).decode()
+    for line in output.splitlines():
+        loop = line.split(":", 1)[0]
+        loop_destroy(loop)
 
 
 def mkfs(device):

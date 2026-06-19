@@ -16,7 +16,7 @@ from devicetestcase import DeviceTestCase
 
 class TestSnapshot(DeviceTestCase):
     def setUp(self):
-        self.device = "/dev/loop0"
+        self.device = self.__class__.device
         self.mount = "/tmp/dattobd"
         self.cow_file = "cow.snap"
         self.cow_full_path = "{}/{}".format(self.mount, self.cow_file)

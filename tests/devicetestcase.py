@@ -17,7 +17,7 @@ class DeviceTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.backing_store = "/tmp/disk.img"
-        cls.device = "/dev/loop0"
+        cls.device = None
         cls.mount = "/tmp/dattobd"
         cls.mounted = False
         cls.loop_created = False
@@ -33,7 +33,7 @@ class DeviceTestCase(unittest.TestCase):
 
             cls.backing_store_created = True
             util.dd("/dev/zero", cls.backing_store, 256, bs="1M")
-            util.loop_create(cls.device, cls.backing_store)
+            cls.device = util.loop_create(cls.device, cls.backing_store)
             cls.loop_created = True
             util.mkfs(cls.device)
             os.makedirs(cls.mount, exist_ok=True)
@@ -75,7 +75,7 @@ class DeviceTestCase(unittest.TestCase):
             util.unmount(cls.mount)
 
         with suppress(Exception):
-            util.loop_destroy(cls.device)
+            util.loop_destroy_by_file(cls.backing_store)
 
         with suppress(Exception):
             os.unlink(cls.backing_store)
